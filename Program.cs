@@ -48,10 +48,7 @@ app.MapGet("/api/movies", (
         ulong itemSeed = MixSeed(pageSeed ^ ((ulong)(uint)seqIndex * 0x9E3779B97F4A7C15UL));
 
         var coreRng = new SplitMix64(itemSeed);
-        var faker = new Faker(cfg.BogusLocale)
-        {
-            Random = new BogusRngAdapter(coreRng)
-        };
+        var faker = CreateDeterministicFaker(cfg.BogusLocale, itemSeed);
 
         string prefix = cfg.TitlePrefixes[coreRng.NextInt(cfg.TitlePrefixes.Length)];
         string noun = cfg.TitleNouns[coreRng.NextInt(cfg.TitleNouns.Length)];
@@ -79,7 +76,7 @@ app.MapGet("/api/movies", (
 
         for (int r = 0; r < reviewCount; r++)
         {
-            var rFaker = new Faker(cfg.BogusLocale) { Random = new BogusRngAdapter(reviewsRng) };
+            var rFaker = CreateDeterministicFaker(cfg.BogusLocale, MixSeed(itemSeed ^ ((ulong)(r + 1) * 0x9E3779B97F4A7C15UL)));
             string tpl = cfg.ReviewTemplates[reviewsRng.NextInt(cfg.ReviewTemplates.Length)];
             string critic = cfg.Critics[reviewsRng.NextInt(cfg.Critics.Length)];
             string actor = cast[reviewsRng.NextInt(cast.Length)];
@@ -120,6 +117,25 @@ app.MapGet("/api/movies", (
 });
 
 app.Run();
+
+static readonly object FakerLock = new();
+
+static Faker CreateDeterministicFaker(string locale, ulong seed)
+{
+    lock (FakerLock)
+    {
+        var previousSeed = Bogus.Randomizer.Seed;
+        try
+        {
+            Bogus.Randomizer.Seed = new Random(unchecked((int)(seed ^ (seed >> 32))));
+            return new Faker(locale);
+        }
+        finally
+        {
+            Bogus.Randomizer.Seed = previousSeed;
+        }
+    }
+}
 
 static long CombineMad(long seed, int page, string locale)
 {
@@ -209,15 +225,6 @@ sealed class SplitMix64(ulong state)
 
     public double NextDouble() => (NextU64() >> 11) * (1.0 / (1UL << 53));
     public int NextInt(int maxExclusive) => maxExclusive <= 0 ? 0 : (int)(NextU64() % (ulong)maxExclusive);
-}
-
-sealed class BogusRngAdapter(SplitMix64 rng) : Bogus.Randomizer
-{
-    public override int Number(int min, int max) => min + rng.NextInt(max - min + 1);
-    public override uint UUint() => (uint)(rng.NextU64() & 0xFFFFFFFFUL);
-    public override ulong ULong() => rng.NextU64();
-    public override double Double(double min = 0.0, double max = 1.0) => min + (max - min) * rng.NextDouble();
-    protected override int Generatenuint(int min, int max) => Number(min, max);
 }
 
 record LocaleConfig(
