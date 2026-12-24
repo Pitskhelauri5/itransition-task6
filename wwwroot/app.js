@@ -71,120 +71,228 @@ function stopActiveTrailer() {
   }
 }
 
-function drawFreezeFrame(canvas, movie) {
-  const ctx = canvas.getContext("2d");
-  const [bg, accent, secondary] = PALETTES[movie.trailer.palette] || PALETTES["amber-teal"];
-  const w = canvas.width = 640;
-  const h = canvas.height = 360;
+function getTrailerSpec(movie) {
+  const t = movie?.trailer || {};
+  return {
+    durationSec: t.durationSec ?? t.DurationSec ?? 7,
+    palette: t.palette ?? t.Palette ?? "amber-teal",
+    tagline: t.tagline ?? t.Tagline ?? "THIS FALL",
+    tempoBpm: t.tempoBpm ?? t.TempoBpm ?? 108,
+    rootMidi: t.rootMidi ?? t.RootMidi ?? 48,
+    scenes: Array.isArray(t.scenes ?? t.Scenes) && (t.scenes ?? t.Scenes).length
+      ? (t.scenes ?? t.Scenes).map((s, i) => ({
+          sceneIndex: s.sceneIndex ?? s.SceneIndex ?? i,
+          zoomStart: s.zoomStart ?? s.ZoomStart ?? 1.0,
+          zoomEnd: s.zoomEnd ?? s.ZoomEnd ?? 1.25,
+          speed: s.speed ?? s.Speed ?? 1.0,
+          hueShift: s.hueShift ?? s.HueShift ?? 0,
+          contrast: s.contrast ?? s.Contrast ?? 1.1,
+          transition: s.transition ?? s.Transition ?? "crossfade",
+          caption: s.caption ?? s.Caption ?? movie.title
+        }))
+      : [
+          { sceneIndex: 0, zoomStart: 1.0, zoomEnd: 1.2, speed: 1.0, hueShift: 0, contrast: 1.1, transition: "crossfade", caption: movie.title }
+        ]
+  };
+}
 
+function drawFreezeFrame(canvas, movie) {
+  if (!canvas) return;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+
+  const trailer = getTrailerSpec(movie);
+  const [bg, accent, secondary] = PALETTES[trailer.palette] || PALETTES["amber-teal"];
+  const w = (canvas.width = 640);
+  const h = (canvas.height = 360);
+
+  ctx.save();
+  ctx.filter = "none";
   const grad = ctx.createLinearGradient(0, 0, w, h);
   grad.addColorStop(0, bg);
-  grad.addColorStop(1, secondary);
+  grad.addColorStop(0.55, secondary);
+  grad.addColorStop(1, "#05070c");
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, w, h);
 
+  ctx.fillStyle = "rgba(255,255,255,0.06)";
+  for (let i = 0; i < 6; i++) {
+    ctx.fillRect(36 + i * 96, h - 70 - ((i * 29) % 90), 54, 150);
+  }
+
   ctx.fillStyle = accent;
-  ctx.fillRect(36, 42, 110, 5);
+  ctx.fillRect(36, 46, 120, 5);
 
   ctx.fillStyle = "#ffffff";
-  ctx.font = "700 32px system-ui, sans-serif";
-  ctx.fillText(movie.title, 36, 105, w - 72);
+  ctx.font = "800 34px system-ui, -apple-system, sans-serif";
+  ctx.fillText(movie.title || "Untitled", 36, 112, w - 72);
 
-  ctx.fillStyle = "rgba(255,255,255,0.75)";
-  ctx.font = "500 18px system-ui, sans-serif";
-  ctx.fillText(`${movie.trailer.tagline} • ${movie.year} • ${movie.genre}`, 36, 145, w - 72);
+  ctx.fillStyle = "rgba(255,255,255,0.82)";
+  ctx.font = "600 18px system-ui, -apple-system, sans-serif";
+  ctx.fillText(`${trailer.tagline}  •  ${movie.year}  •  ${movie.genre}`, 36, 152, w - 72);
+
+  ctx.fillStyle = accent;
+  ctx.font = "700 14px system-ui, -apple-system, sans-serif";
+  ctx.fillText("TRAILER PREVIEW", 36, h - 34);
+  ctx.restore();
+}
+
+function startSoftScore(trailer) {
+  let audioCtx = null;
+  let timer = null;
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return { stop: () => {} };
+
+    audioCtx = new AudioCtx();
+    if (audioCtx.state === "suspended") {
+      audioCtx.resume().catch(() => {});
+    }
+
+    const master = audioCtx.createGain();
+    const filter = audioCtx.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.value = 620;
+    filter.Q.value = 0.7;
+
+    master.gain.value = 0.14;
+    filter.connect(master);
+    master.connect(audioCtx.destination);
+
+    // Warm low drone pad
+    const drone = audioCtx.createOscillator();
+    const droneGain = audioCtx.createGain();
+    const rootFreq = 440 * Math.pow(2, ((trailer.rootMidi || 48) - 24 - 69) / 12);
+    drone.type = "sine";
+    drone.frequency.value = rootFreq;
+    droneGain.gain.value = 0.35;
+    drone.connect(droneGain).connect(filter);
+    drone.start();
+
+    const chords = [
+      [0, 3, 7],
+      [-2, 2, 5],
+      [-4, 0, 3],
+      [-5, -2, 2]
+    ];
+    let step = 0;
+    const stepMs = Math.max(240, Math.round(60000 / (trailer.tempoBpm || 108) / 1.5));
+
+    const playChordPulse = () => {
+      if (!audioCtx || audioCtx.state === "closed") return;
+      const now = audioCtx.currentTime;
+      const chord = chords[Math.floor(step / 2) % chords.length];
+      const note = chord[step % chord.length];
+      const freq = 440 * Math.pow(2, ((trailer.rootMidi || 48) + note - 69) / 12);
+
+      const osc = audioCtx.createOscillator();
+      const env = audioCtx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(freq, now);
+
+      env.gain.setValueAtTime(0.0001, now);
+      env.gain.linearRampToValueAtTime(0.28, now + 0.04);
+      env.gain.exponentialRampToValueAtTime(0.001, now + (stepMs / 1000) * 1.35);
+
+      osc.connect(env).connect(filter);
+      osc.start(now);
+      osc.stop(now + (stepMs / 1000) * 1.4);
+      step++;
+    };
+
+    playChordPulse();
+    timer = setInterval(playChordPulse, stepMs);
+
+    return {
+      stop: () => {
+        if (timer) clearInterval(timer);
+        try { drone.stop(); } catch {}
+        if (audioCtx && audioCtx.state !== "closed") {
+          audioCtx.close().catch(() => {});
+        }
+      }
+    };
+  } catch {
+    return { stop: () => {} };
+  }
 }
 
 function playTrailer(canvas, movie, onEnded) {
   stopActiveTrailer();
-  const trailer = movie.trailer;
+  const trailer = getTrailerSpec(movie);
   const [bg, accent, secondary] = PALETTES[trailer.palette] || PALETTES["amber-teal"];
   const ctx = canvas.getContext("2d");
-  const w = canvas.width = 640;
-  const h = canvas.height = 360;
+  const w = (canvas.width = 640);
+  const h = (canvas.height = 360);
 
-  let audioCtx = null;
-  let audioTimer = null;
-  try {
-    const AudioContext = window.AudioContext || window.webkitAudioContext;
-    audioCtx = new AudioContext();
-    let step = 0;
-    const intervalMs = Math.max(160, Math.round(60000 / (trailer.tempoBpm || 110) / 2));
-    const rootMidi = trailer.rootMidi || 50;
-    audioTimer = setInterval(() => {
-      if (!audioCtx || audioCtx.state === "closed") return;
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      const scale = [0, 3, 5, 7, 10, 12];
-      const midi = rootMidi + scale[(step + trailer.scenes.length) % scale.length] - (step % 4 === 0 ? 12 : 0);
-      osc.type = step % 4 === 0 ? "sawtooth" : "triangle";
-      osc.frequency.value = 440 * Math.pow(2, (midi - 69) / 12);
-      gain.gain.setValueAtTime(0.035, audioCtx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.0008, audioCtx.currentTime + intervalMs / 1000);
-      osc.connect(gain).connect(audioCtx.destination);
-      osc.start();
-      osc.stop(audioCtx.currentTime + intervalMs / 1000);
-      step++;
-    }, intervalMs);
-  } catch {}
-
-  const totalMs = (trailer.durationSec || 7) * 1000;
+  const audio = startSoftScore(trailer);
+  const totalMs = Math.max(4000, trailer.durationSec * 1000);
   const startTime = performance.now();
   let rafId = 0;
+  let finished = false;
 
   const stop = () => {
+    if (finished) return;
+    finished = true;
     cancelAnimationFrame(rafId);
-    if (audioTimer) clearInterval(audioTimer);
-    if (audioCtx && audioCtx.state !== "closed") audioCtx.close().catch(() => {});
+    audio.stop();
     if (onEnded) onEnded();
   };
 
   const render = (now) => {
+    if (finished) return;
     const elapsed = now - startTime;
     const progress = Math.min(1, elapsed / totalMs);
-    const sceneCount = trailer.scenes.length;
-    const sceneIdx = Math.min(sceneCount - 1, Math.floor(progress * sceneCount));
-    const scene = trailer.scenes[sceneIdx];
-    const localT = (progress * sceneCount) - sceneIdx;
+    const scenes = trailer.scenes;
+    const sceneIdx = Math.min(scenes.length - 1, Math.floor(progress * scenes.length));
+    const scene = scenes[sceneIdx];
+    const localT = Math.min(1, Math.max(0, progress * scenes.length - sceneIdx));
 
-    ctx.save();
-    ctx.filter = `hue-rotate(${scene.hueShift}deg) contrast(${scene.contrast})`;
+    try {
+      ctx.save();
+      ctx.filter = "none";
 
-    const zoom = scene.zoomStart + (scene.zoomEnd - scene.zoomStart) * localT;
-    ctx.translate(w / 2, h / 2);
-    ctx.scale(zoom, zoom);
-    ctx.translate(-w / 2, -h / 2);
+      const zoom = scene.zoomStart + (scene.zoomEnd - scene.zoomStart) * localT;
+      ctx.translate(w / 2, h / 2);
+      ctx.scale(zoom, zoom);
+      ctx.translate(-w / 2, -h / 2);
 
-    const g = ctx.createLinearGradient(0, 0, w, h);
-    g.addColorStop(0, bg);
-    g.addColorStop(0.55, secondary);
-    g.addColorStop(1, bg);
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, w, h);
+      const g = ctx.createLinearGradient(0, 0, w, h);
+      g.addColorStop(0, bg);
+      g.addColorStop(0.55, secondary);
+      g.addColorStop(1, "#05070c");
+      ctx.fillStyle = g;
+      ctx.fillRect(-40, -40, w + 80, h + 80);
 
-    for (let k = 0; k < 7; k++) {
-      const x = ((k * 115 + elapsed * 0.08 * scene.speed) % (w + 140)) - 70;
-      const barH = 40 + ((k * 37 + sceneIdx * 23) % 160);
-      ctx.fillStyle = k % 2 === 0 ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.28)";
-      ctx.fillRect(x, h - barH, 68, barH);
+      for (let k = 0; k < 8; k++) {
+        const x = ((k * 110 + elapsed * 0.06 * (scene.speed || 1)) % (w + 160)) - 80;
+        const barH = 50 + ((k * 37 + sceneIdx * 29) % 165);
+        ctx.fillStyle = k % 2 === 0 ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.3)";
+        ctx.fillRect(x, h - barH, 64, barH + 40);
+      }
+      ctx.restore();
+
+      // Letterbox bars + progress bar
+      ctx.fillStyle = "rgba(0,0,0,0.45)";
+      ctx.fillRect(0, 0, w, 34);
+      ctx.fillRect(0, h - 34, w, 34);
+
+      ctx.fillStyle = accent;
+      ctx.fillRect(0, h - 4, Math.max(12, progress * w), 4);
+
+      const slideOffset = (1 - Math.min(1, localT * 3)) * 28;
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "800 32px system-ui, -apple-system, sans-serif";
+      ctx.fillText(movie.title || "Untitled", 36, h * 0.46 + slideOffset, w - 72);
+
+      ctx.fillStyle = accent;
+      ctx.font = "700 20px system-ui, -apple-system, sans-serif";
+      ctx.fillText(scene.caption || trailer.tagline, 36, h * 0.62, w - 72);
+    } catch {
+      drawFreezeFrame(canvas, movie);
+      stop();
+      return;
     }
-
-    ctx.restore();
-
-    const alpha = Math.min(1, localT * 3);
-    ctx.fillStyle = `rgba(0,0,0,${0.35 + 0.15 * Math.sin(elapsed / 250)})`;
-    ctx.fillRect(0, 0, w, h);
-
-    ctx.fillStyle = accent;
-    ctx.fillRect(36, 48, Math.max(40, progress * (w - 72)), 4);
-
-    ctx.fillStyle = `rgba(255,255,255,${alpha})`;
-    ctx.font = "800 34px system-ui, sans-serif";
-    ctx.fillText(movie.title, 36, h * 0.48, w - 72);
-
-    ctx.fillStyle = accent;
-    ctx.font = "700 20px system-ui, sans-serif";
-    ctx.fillText(scene.caption, 36, h * 0.62, w - 72);
 
     if (progress < 1) {
       rafId = requestAnimationFrame(render);
@@ -199,6 +307,7 @@ function playTrailer(canvas, movie, onEnded) {
 }
 
 function renderDetailsBlock(movie) {
+  const trailer = getTrailerSpec(movie);
   const wrap = document.createElement("div");
   wrap.className = "p-3 bg-light border rounded";
 
@@ -223,11 +332,15 @@ function renderDetailsBlock(movie) {
   playBtn.textContent = "Play Trailer";
   const meta = document.createElement("span");
   meta.className = "small text-muted";
-  meta.textContent = `Director: ${movie.director} • ${movie.trailer.durationSec}s`;
+  meta.textContent = `Director: ${movie.director} • ${trailer.durationSec}s`;
   playBtn.onclick = (e) => {
     e.stopPropagation();
     playBtn.disabled = true;
-    playTrailer(canvas, movie, () => { playBtn.disabled = false; });
+    playBtn.textContent = "Playing...";
+    playTrailer(canvas, movie, () => {
+      playBtn.disabled = false;
+      playBtn.textContent = "Play Trailer";
+    });
   };
   controls.append(playBtn, meta);
   left.appendChild(controls);
@@ -328,7 +441,11 @@ function appendGallery(items) {
     playBtn.textContent = "Play";
     playBtn.onclick = () => {
       playBtn.disabled = true;
-      playTrailer(canvas, movie, () => { playBtn.disabled = false; });
+      playBtn.textContent = "Playing...";
+      playTrailer(canvas, movie, () => {
+        playBtn.disabled = false;
+        playBtn.textContent = "Play";
+      });
     };
 
     const toggleBtn = document.createElement("button");
