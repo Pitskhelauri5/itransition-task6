@@ -1,0 +1,51 @@
+{
+  "en-US": {
+    "label": "English (USA)",
+    "bogusLocale": "en",
+    "genres": ["Action", "Comedy", "Drama", "Sci-Fi", "Thriller", "Mystery", "Adventure", "Family"],
+    "titlePrefixes": ["Midnight", "Neon", "Silent", "Last", "Broken", "Crimson", "Iron", "Shadow", "Golden", "Echo", "Cold", "Silver"],
+    "titleNouns": ["Horizon", "Protocol", "Signal", "Harbor", "Mirage", "Citadel", "Orbit", "Winter", "Vanguard", "Atlas", "Station", "Bridge"],
+    "titleSuffixes": ["Zero", "Chronicles", "Syndicate", "Drift", "Legacy", "Requiem", "Code", "Rising", "Aftermath", "Files"],
+    "taglines": ["THIS FALL", "NO MERCY", "ONE SHOT", "BEYOND THE EDGE", "THE TRUTH HURTS", "TIME RUNS OUT"],
+    "reviewTemplates": [
+      "{author} delivers a sharp turn in {title}, even when the third act loses steam.",
+      "Visually bold and surprisingly tight for a {genre} release; {critic} clearly knew the assignment.",
+      "Starts slow, then locks in. Worth watching just for {actor}.",
+      "A loud, messy {genre} ride that somehow works if you turn your brain off.",
+      "Clean pacing, strong atmosphere, and {actor} carries every scene without trying too hard."
+    ],
+    "critics": ["Marcus Vance", "Elena Brooks", "Samir Patel", "Claire Novak", "Devon Reid", "Nora Grant"]
+  },
+  "de-DE": {
+    "label": "Deutsch (Deutschland)",
+    "bogusLocale": "de",
+    "genres": ["Action", "Komödie", "Drama", "Sci-Fi", "Thriller", "Krimi", "Abenteuer", "Familie"],
+    "titlePrefixes": ["Nacht", "Neon", "Stilles", "Letztes", "Rotes", "Eisen", "Schatten", "Goldenes", "Echo", "Kaltes"],
+    "titleNouns": ["Horizont", "Protokoll", "Signal", "Hafen", "Spiegel", "Festung", "Orbit", "Winter", "Kompass", "Archiv"],
+    "titleSuffixes": ["Null", "Chroniken", "Syndikat", "Drift", "Erbe", "Code", "Aufbruch", "Akte"],
+    "taglines": ["DIESEN HERBST", "KEINE GNADE", "EIN VERSUCH", "AM LIMIT", "DIE WAHRHEIT"],
+    "reviewTemplates": [
+      "{author} setzt in {title} starke Akzente, auch wenn das Tempo kurz abflacht.",
+      "Sauber inszeniertes {genre}-Kino; {critic} trifft den Ton erstaunlich genau.",
+      "Braucht zwanzig Minuten, trägt aber dank {actor} bis zum Schluss.",
+      "Laut, direkt und streckenweise unbequem – genau so soll {genre} sein."
+    ],
+    "critics": ["Lukas Weber", "Hannah Richter", "Tobias Klein", "Miriam Vogt", "Jan Becker"]
+  },
+  "uk-UA": {
+    "label": "Українська (Україна)",
+    "bogusLocale": "uk",
+    "genres": ["Бойовик", "Комедія", "Драма", "Фантастика", "Трилер", "Детектив", "Пригоди", "Сімейний"],
+    "titlePrefixes": ["Нічний", "Неоновий", "Тихий", "Останній", "Багряний", "Залізний", "Тіньовий", "Золотий", "Холодний"],
+    "titleNouns": ["Горизонт", "Протокол", "Сигнал", "Фарватер", "Міраж", "Цитадель", "Орбіта", "Зима", "Міст"],
+    "titleSuffixes": ["Нуль", "Хроніки", "Синдикат", "Дрейф", "Спадщина", "Код", "Схід"],
+    "taglines": ["ЦЬОЇ ОСЕНІ", "БЕЗ ЖАЛЮ", "ОДИН ШАНС", "ЗА МЕЖЕЮ", "ЧАС ВИЙШОВ"],
+    "reviewTemplates": [
+      "{author} тримає напругу в «{title}», хоча фінал місцями поспішає.",
+      "Міцна {genre}-робота; {critic} добре відчуває ритм кадру.",
+      "Розганяється не одразу, але {actor} витягує ключові сцени.",
+      "Різко, гучно й без зайвого пафосу — чесний {genre}."
+    ],
+    "critics": ["Олег Мельник", "Ірина Коваленко", "Тарас Бондар", "Софія Ткаченко", "Денис Шевчук"]
+  }
+}

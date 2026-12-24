@@ -1,0 +1,17 @@
+.movie-row { cursor: pointer; }
+.trailer-box {
+  background: #0d1117;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid #22272e;
+}
+.trailer-canvas {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  display: block;
+}
+.gallery-card {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
