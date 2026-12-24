@@ -40,7 +40,7 @@ app.MapGet("/api/movies", (
     likes = Math.Clamp(likes, 0.0, 10.0);
     reviews = Math.Clamp(reviews, 0.0, 10.0);
 
-    ulong pageSeed = MixSeed(CombineMad(baseSeed, page, localeKey));
+    ulong pageSeed = MixSeed((ulong)CombineMad(baseSeed, page, localeKey));
     var items = new List<MovieDto>(pageSize);
     int startIndex = (page - 1) * pageSize + 1;
 
