@@ -15,6 +15,8 @@ var locales = JsonSerializer.Deserialize<Dictionary<string, LocaleConfig>>(
     new JsonSerializerOptions { PropertyNameCaseInsensitive = true }
 ) ?? throw new InvalidOperationException("Could not load Data/locales.json");
 
+readonly object FakerLock = new();
+
 app.MapGet("/api/locales", () =>
     Results.Ok(locales.Select(kv => new { code = kv.Key, label = kv.Value.Label })));
 
@@ -118,9 +120,7 @@ app.MapGet("/api/movies", (
 
 app.Run();
 
-static readonly object FakerLock = new();
-
-static Faker CreateDeterministicFaker(string locale, ulong seed)
+Faker CreateDeterministicFaker(string locale, ulong seed)
 {
     lock (FakerLock)
     {
